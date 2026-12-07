@@ -1,0 +1,3 @@
+[submodule "Enterprise-Knowledge-Platform"]
+	path = Enterprise-Knowledge-Platform
+	url = https://github.com/OMDUBEY21/Enterprise-Knowledge-Platform.git
