@@ -194,7 +194,7 @@ The application also contains evaluation workflows for:
 | Frontend | HTML, CSS, vanilla JavaScript, Chart.js |
 | Testing | pytest |
 
-**Stack clarification:** The current source implementation uses Groq for LLM calls, Tavily for the optional web-search fallback, SQLite for relational persistence, and Qdrant for vector storage. OpenAI API and Redis are not listed as active runtime dependencies in the checked-in source implementation.
+**Stack clarification:** The current source implementation uses Groq for LLM calls, Tavily for the optional web-search fallback, SQLite for relational persistence, and Qdrant for vector storage. OpenAI API, Redis, and LangChain are not active runtime components in the checked-in source implementation; retrieval orchestration is implemented in the project's own Python modules.
 
 ---
 
