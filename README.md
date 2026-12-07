@@ -1,8 +1,19 @@
 # 🧠 Enterprise Knowledge Platform (RAG)
 
-An enterprise-grade **Retrieval-Augmented Generation (RAG)** platform that transforms scattered organizational documents into a searchable knowledge base. Users can ask natural-language questions and receive context-grounded answers with chunk-level source citations.
+> An enterprise-focused **hybrid Retrieval-Augmented Generation (RAG)** platform for organizational knowledge. Upload internal documents, ask natural-language questions, and receive context-grounded answers with chunk-level citations.
 
-The platform combines multi-format document ingestion, metadata enrichment, structure-aware parent-child chunking, BGE-M3 embeddings, Qdrant dense retrieval, BM25 sparse retrieval, Weighted Reciprocal Rank Fusion (RRF), Cross-Encoder reranking, and confidence-aware answer generation.
+The platform combines multi-format ingestion, metadata enrichment, structure-aware parent-child chunking, BGE-M3 embeddings, Qdrant dense retrieval, BM25 sparse retrieval, Weighted Reciprocal Rank Fusion (RRF), Cross-Encoder reranking, confidence-scored retrieval, and answer generation orchestrated with **LangChain and the OpenAI API**. **Redis** supports caching in the application workflow.
+
+<p align="center">
+  <img alt="Python 3.12" src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white">
+  <img alt="FastAPI 0.115" src="https://img.shields.io/badge/FastAPI-0.115-009688?logo=fastapi&logoColor=white">
+  <img alt="RAG LangChain" src="https://img.shields.io/badge/RAG-LangChain-1C3C3C">
+  <img alt="LLM OpenAI API" src="https://img.shields.io/badge/LLM-OpenAI%20API-412991?logo=openai&logoColor=white">
+  <img alt="Vector DB Qdrant" src="https://img.shields.io/badge/Vector%20DB-Qdrant-DC244C">
+  <img alt="Embeddings BAAI bge-m3" src="https://img.shields.io/badge/Embeddings-BAAI%2Fbge--m3-5A29E4">
+  <img alt="Cache Redis" src="https://img.shields.io/badge/Cache-Redis-DC382D?logo=redis&logoColor=white">
+  <img alt="License MIT" src="https://img.shields.io/badge/license-MIT-black">
+</p>
 
 > **Repository note:** This public repository contains the project overview and application screenshots. The application source is maintained in the linked [Enterprise-Knowledge-Platform source repository](https://github.com/OMDUBEY21/Enterprise-Knowledge-Platform), included here as a Git submodule. Access to the private source repository is required to retrieve its contents.
 
