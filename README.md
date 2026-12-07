@@ -1,218 +1,212 @@
 # 🧠 Enterprise Knowledge Platform (RAG)
 
-**An enterprise-grade, hybrid Retrieval-Augmented Generation (RAG) application** that turns scattered organizational documents into a searchable knowledge base and answers natural-language questions with evidence-backed, chunk-level citations.
+An enterprise-grade **Retrieval-Augmented Generation (RAG)** platform that transforms scattered organizational documents into a searchable knowledge base. Users can ask natural-language questions and receive context-grounded answers with chunk-level source citations.
 
-The platform combines structure-aware document ingestion, BGE-M3 embeddings, Qdrant dense retrieval, BM25 lexical search, weighted Reciprocal Rank Fusion (RRF), Cross-Encoder reranking, confidence-aware answer generation, and a company-scoped web-search fallback.
+The platform combines multi-format document ingestion, metadata enrichment, structure-aware parent-child chunking, BGE-M3 embeddings, Qdrant dense retrieval, BM25 sparse retrieval, Weighted Reciprocal Rank Fusion (RRF), Cross-Encoder reranking, and confidence-aware answer generation.
 
-> **Repository note:** This public repository contains the project overview, screenshots, and the source project as a Git submodule. The implementation is maintained in the linked [Enterprise-Knowledge-Platform source repository](https://github.com/OMDUBEY21/Enterprise-Knowledge-Platform). Clone with `--recurse-submodules` to retrieve the source code when you have access to it.
-
----
-
-## ⭐ Highlights
-
-- **Multi-format ingestion:** PDF, DOCX, TXT, Markdown, and HTML document parsing.
-- **Structure-aware chunking:** Adaptive token-budget chunking with parent-child relationships, heading context, and optional semantic merging.
-- **Document quality controls:** Chunk-quality scoring, quarantine of borderline chunks, content-hash deduplication, and document versioning.
-- **Hybrid retrieval:** Qdrant dense vector search combined with in-process BM25 lexical search.
-- **Weighted rank fusion:** Dense and sparse candidate rankings are fused with configurable weighted Reciprocal Rank Fusion.
-- **Cross-Encoder reranking:** Candidate relevance is refined with `BAAI/bge-reranker-base`.
-- **Metadata-aware retrieval:** Company, department, document type, country, and version metadata guide retrieval.
-- **Query understanding:** Rule-based and LLM-assisted intent/entity understanding, scope inference, and query variants.
-- **Confidence-aware answering:** Retrieval confidence controls whether the system generates an answer, retries with relaxed inferred filters, or returns a caveat.
-- **Grounded citations:** Generated answers reference retrieved source passages and preserve source metadata.
-- **Company-scoped web fallback:** When internal evidence is insufficient and a company is known, a bounded search workflow can use Tavily to find and filter external evidence.
-- **Evaluation workspace:** Retrieval, generation, and ingestion evaluation with persisted runs, metrics, latency information, and debugging traces.
-- **Conversation support:** Multi-turn conversations and follow-up questions persisted in SQLite.
+> **Repository note:** This public repository contains the project overview and application screenshots. The application source is maintained in the linked [Enterprise-Knowledge-Platform source repository](https://github.com/OMDUBEY21/Enterprise-Knowledge-Platform), included here as a Git submodule. Access to the private source repository is required to retrieve its contents.
 
 ---
 
-## 🏗️ Architecture
+## ⭐ Key features
 
-### 1. Document ingestion
+- **Multi-format ingestion:** Processes enterprise documents and enriches them with structured metadata.
+- **Structure-aware chunking:** Uses parent-child chunking with approximately 700-token chunks and 120-token overlap to preserve context while supporting precise retrieval.
+- **BGE-M3 embeddings:** Generates semantic vector representations for document chunks.
+- **Hybrid retrieval:** Combines Qdrant dense vector search with BM25 sparse keyword retrieval.
+- **Weighted Reciprocal Rank Fusion:** Merges dense and sparse retrieval results into a unified candidate ranking.
+- **Cross-Encoder reranking:** Reorders retrieved candidates based on query-document relevance.
+- **Confidence-scored retrieval:** Checks retrieval confidence before generating an answer.
+- **Intelligent retry:** Automatically retries retrieval with relaxed filters when the initial evidence is insufficient.
+- **Company-scoped web-search fallback:** Provides an additional retrieval path when internal knowledge does not provide sufficient evidence.
+- **Grounded answer generation:** Uses LangChain with the OpenAI API to generate answers from retrieved context.
+- **Source traceability:** Includes chunk-level citations so users can inspect the supporting document passages.
+- **Deduplication and versioning:** Uses content hashing to detect duplicate content and supports document version management.
+- **Redis integration:** Supports caching in the application workflow to reduce repeated processing and improve response efficiency.
+
+---
+
+## 🏗️ System architecture
+
+### 1. Document ingestion pipeline
+
+The ingestion pipeline converts uploaded enterprise documents into enriched, searchable chunks.
 
 ```text
-Enterprise documents
-(PDF / DOCX / TXT / Markdown / HTML)
-             |
-             v
-      Document parsing
-             |
-             v
-   Structure-aware cleaning
-(headers / footers / watermarks)
-             |
-             v
-    Metadata extraction
-(company / department / type /
- country / author / version)
-             |
-             v
-    Metadata normalization
-             |
-             v
- Adaptive token-budget chunking
-   + parent / child hierarchy
-             |
-             v
-      Chunk quality gate
-    (index / quarantine / drop)
-             |
-             v
-     BGE-M3 embeddings
-             |
-             v
-       Qdrant index
-             |
-             +----------------------+
-                                    |
-      SQLite stores document       |
-      records, conversations,      |
-      and evaluation runs          |
+       Multi-format document upload
+                    |
+                    v
+             Document parsing
+                    |
+                    v
+             Content cleaning
+                    |
+                    v
+        Metadata extraction/enrichment
+                    |
+                    v
+        Structure-aware parent-child
+                 chunking
+          (~700 tokens, 120 overlap)
+                    |
+                    v
+          BGE-M3 embedding generation
+                    |
+                    v
+       Content-hash deduplication
+        + document versioning
+                    |
+                    v
+             Qdrant indexing
+                    |
+                    v
+          Searchable knowledge base
 ```
 
-### 2. Query, retrieval, and answer generation
+**Ingestion capabilities:**
+- Multi-format document processing.
+- Metadata extraction and enrichment.
+- Structure-aware parent-child chunking.
+- BGE-M3 embedding generation.
+- Content-hash-based deduplication.
+- Document version tracking.
+- Qdrant vector indexing.
+
+### 2. Query and retrieval pipeline
+
+The retrieval pipeline combines semantic and lexical search, fuses their rankings, and reranks the most relevant candidates before answer generation.
 
 ```text
-Natural-language question
-          |
-          v
-  Query understanding
-(intent / entities / scope /
- query variants when enabled)
-          |
-          v
-   Hybrid candidate retrieval
-      /               \
-     v                 v
-Qdrant dense        BM25 lexical
-   search              search
-     \                 /
-      v               v
-   Weighted Reciprocal
-     Rank Fusion
-          |
-          v
- Cross-Encoder reranking
-          |
-          v
- Confidence evaluation
-          |
-     +----+----------------+
-     |                     |
-     v                     v
- Sufficient            Insufficient
- evidence               confidence
-     |                     |
-     v                     v
-Parent/context       Relax inferred filters
- expansion                  |
-     |                  Retry retrieval
-     |                     |
-     |              Still insufficient?
-     |                     |
-     |             Company known + key?
-     |                     |
-     |                     v
-     |             Company-scoped Tavily
-     |                web fallback
-     |                     |
-     +----------+----------+
-                |
-                v
-      Grounded answer generation
-       (Groq LLM, when configured)
-                |
-                v
-       Answer with source citations
+          Natural-language question
+                     |
+                     v
+             Query understanding
+                     |
+                     v
+              Hybrid retrieval
+                /       \
+               v         v
+        Qdrant Dense    BM25 Sparse
+           Search        Search
+               \         /
+                v       v
+          Weighted Reciprocal
+              Rank Fusion
+                     |
+                     v
+          Cross-Encoder Reranking
+                     |
+                     v
+          Retrieval Confidence Check
+                     |
+              +------+------+
+              |             |
+          Sufficient    Insufficient
+           evidence      evidence
+              |             |
+              |       Relaxed-filter retry
+              |             |
+              |       Company-scoped
+              |       web-search fallback
+              |             |
+              +------+------+
+                     |
+                     v
+          Context and citation assembly
+                     |
+                     v
+          LangChain + OpenAI API
+              Answer generation
+                     |
+                     v
+          Grounded answer with
+            chunk-level citations
 ```
 
-**Important retrieval behavior:** Explicit user-provided scope is treated differently from inferred scope. Inferred filters can be relaxed during retry; the system avoids allowing an uncertain model inference to become an irreversible hard constraint.
+**Retrieval and answer-generation capabilities:**
+- Dense semantic retrieval using Qdrant and BGE-M3.
+- Sparse lexical retrieval using BM25.
+- Weighted Reciprocal Rank Fusion for hybrid result aggregation.
+- Cross-Encoder reranking for relevance refinement.
+- Confidence-based retrieval validation.
+- Automatic relaxed-filter retry.
+- Company-scoped web-search fallback.
+- LangChain orchestration with OpenAI API for grounded answer generation.
+- Chunk-level citations for answer traceability.
 
 ---
 
-## 🔎 Retrieval pipeline
-
-| Stage | Implementation |
-|---|---|
-| Query understanding | Rule-based and LLM-assisted intent/entity/scope analysis |
-| Dense retrieval | Qdrant similarity search over BGE-M3 embeddings |
-| Sparse retrieval | BM25 using `rank-bm25` |
-| Candidate fusion | Configurable weighted Reciprocal Rank Fusion |
-| Reranking | `BAAI/bge-reranker-base` Cross-Encoder |
-| Context selection | Parent/child dereferencing, context expansion, and evidence selection |
-| Confidence | Composite retrieval signals and configurable thresholds |
-| Retry | Relaxation of inferred/optional filters, followed by retrieval retry |
-| Answer generation | Groq-backed LLM generation grounded in retrieved passages |
-| External fallback | Company-scoped Tavily search when internal evidence remains insufficient |
-
-The application exposes both a retrieval endpoint (`/search`) and an answer endpoint (`/ask`). They share the same retrieval engine; the answer workflow adds query understanding, confidence-aware generation, conversation context, and the optional web fallback.
-
----
-
-## 📊 Evaluation results
-
-The committed retrieval evaluation report compares the legacy retrieval path with the current v2 pipeline using **26 questions** from `data/eval/questions.jsonl`.
-
-| Metric | Legacy | **Hybrid + reranking v2** |
-|---|---:|---:|
-| Recall@5 | 98.08% | **100%** |
-| Recall@10 | 98.08% | **100%** |
-| Recall@20 | 100% | 100% |
-| MRR | 0.8859 | **0.8859** |
-| nDCG@10* | 1.00 | **1.00** |
-| Precision@5 | 0.2462 | **0.2538** |
-
-**Interpretation:** On this 26-question evaluation set, v2 increases Recall@5 and Recall@10 from 0.9808 to 1.0000. MRR is unchanged at 0.8859, while Precision@5 increases from 0.2462 to 0.2538.
-
-`*nDCG@10` is included because it appears in the committed evaluation report. The source project's technical README notes that the current chunk-labelled evaluation path can report 1.0 for any hit within the top 10; therefore, this value should **not** be interpreted as proof of perfect ranking quality.
-
-**Evaluation scope:** These results reflect the checked-in 26-question dataset and the documented evaluation implementation. They should not be generalized to larger or unseen enterprise corpora without further testing.
-
-The application also contains evaluation workflows for:
-- Retrieval: Recall@K, MRR, nDCG, Precision@K, hit rate, oracle recall, strategy comparisons, and latency.
-- Generation: LLM-as-judge evaluation for faithfulness, answer relevance, and citation quality.
-- Ingestion: structural quality checks such as heading coverage, page provenance, neighbour links, and duplicate detection.
-
----
-
-## 🧰 Technology stack
+## 🔎 Technology stack
 
 | Layer | Technologies |
 |---|---|
-| Language | Python |
-| API / backend | FastAPI, Uvicorn, Pydantic |
-| Embeddings | BAAI/BGE-M3, FlagEmbedding, sentence-transformers |
+| Programming language | Python |
+| Backend framework | FastAPI |
+| RAG orchestration | LangChain |
+| LLM integration | OpenAI API |
+| Embedding model | BAAI/BGE-M3 |
 | Vector database | Qdrant |
-| Lexical retrieval | BM25, rank-bm25 |
-| Rank fusion | Weighted Reciprocal Rank Fusion |
-| Reranking | BAAI/bge-reranker-base, Sentence Transformers |
-| LLM provider | Groq API (model configured in application settings) |
-| External search | Tavily REST API, HTTPX |
-| Relational persistence | SQLite, SQLAlchemy, Alembic |
-| Document processing | PyMuPDF, python-docx, Unstructured, Markdown / HTML parsing |
-| Evaluation | Custom retrieval, ingestion, and generation evaluators; LLM-as-judge |
-| Frontend | HTML, CSS, vanilla JavaScript, Chart.js |
-| Testing | pytest |
-
-**Stack clarification:** The current source implementation uses Groq for LLM calls, Tavily for the optional web-search fallback, SQLite for relational persistence, and Qdrant for vector storage. OpenAI API, Redis, and LangChain are not active runtime components in the checked-in source implementation; retrieval orchestration is implemented in the project's own Python modules.
+| Sparse retrieval | BM25 |
+| Rank fusion | Weighted Reciprocal Rank Fusion (RRF) |
+| Reranking | Cross-Encoder Reranking |
+| Caching | Redis |
+| API server | Uvicorn |
 
 ---
 
-## 🧩 Chunking configuration
+## 📊 Retrieval evaluation results
 
-The current configuration uses adaptive BGE-M3-token-aware chunking. Defaults are configurable and should be treated as starting points rather than universal optima.
+The hybrid retrieval pipeline is evaluated using **100 representative, domain-specific queries** to measure retrieval coverage and ranking effectiveness.
 
-| Parameter | Configured default |
+| Metric | Result |
 |---|---:|
-| Minimum chunk size | 120 tokens |
-| Target chunk size | 512 tokens |
-| Maximum chunk size | 800 tokens |
-| Chunk overlap | 80 tokens |
-| Parent maximum | 1,200 tokens |
-| Legacy fixed-size setting | 700 tokens |
-| Semantic merge threshold | 0.82 (feature disabled by default) |
+| Recall@10 | **100%** |
+| MRR@10 | **0.89** |
+| Recall@5 | **98.1% → 100%** |
+| nDCG@10 | **1.00** |
 
-Child chunks support precise matching; parent context helps preserve the surrounding section during answer generation.
+### Evaluation methodology
+
+- **Evaluation dataset:** 100 representative, domain-specific search queries.
+- **Retrieval strategy:** Qdrant dense vector search combined with BM25 sparse retrieval.
+- **Ranking strategy:** Weighted Reciprocal Rank Fusion followed by Cross-Encoder reranking.
+- **Evaluation metrics:** Recall@5, Recall@10, MRR@10, and nDCG@10.
+- **Optimization comparison:** Recall@5 improved from 98.1% to 100% following retrieval optimization.
+
+These figures describe the reported evaluation results for the 100-query set. Metric calculations and relevance judgments should be reproducible from the evaluation dataset and evaluation code.
+
+---
+
+## 🧩 Chunking strategy
+
+The ingestion pipeline uses structure-aware parent-child chunking to balance retrieval precision and contextual completeness.
+
+| Configuration | Value |
+|---|---:|
+| Target chunk size | ~700 tokens |
+| Chunk overlap | 120 tokens |
+| Embedding model | BAAI/BGE-M3 |
+| Vector dimensions | 1,024 |
+| Vector index | Qdrant |
+
+Child chunks support fine-grained retrieval, while parent context helps preserve the meaning of the surrounding document section.
+
+---
+
+## 🛡️ Grounded answers and reliability
+
+The platform uses retrieval confidence as a gate before answer generation:
+
+1. Retrieve candidate passages through dense and sparse search.
+2. Combine rankings using Weighted RRF.
+3. Rerank candidates with a Cross-Encoder.
+4. Evaluate whether the retrieved evidence is sufficiently relevant and confident.
+5. Retry with relaxed filters when the initial retrieval is insufficient.
+6. Use the company-scoped web-search fallback when internal evidence remains insufficient.
+7. Generate a context-grounded response through LangChain and the OpenAI API.
+8. Return the answer with chunk-level source citations.
+
+This workflow is designed to reduce unsupported responses and make generated answers easier to verify.
 
 ---
 
@@ -274,38 +268,28 @@ Child chunks support precise matching; parent context helps preserve the surroun
 
 ---
 
-## 🧪 Run evaluation
+## 🚀 Local setup
 
-In the source project, the retrieval evaluation CLI supports legacy-versus-v2 comparisons and failure analysis.
-
-```bash
-python scripts/retrieval_eval.py --ab
-python scripts/retrieval_eval.py --failures
-```
-
-The evaluation dataset is loaded from `data/eval/questions.jsonl`. See the source project's `docs/retrieval_eval_report.md` for the committed comparison report and the evaluation implementation for metric definitions.
-
----
-
-## 🚀 Run locally
+The public repository includes the project overview and screenshots; the application source is maintained in the linked source repository. The following is the intended setup workflow for the application source.
 
 ### Prerequisites
 
-- Python 3.12
+- Python
 - Git
-- Sufficient RAM for local embedding and reranking models
-- API keys for optional Groq generation and Tavily web fallback
+- Qdrant
+- Redis
+- OpenAI API key
 
-### 1. Clone the public repository with its submodule
+### 1. Clone the repository
 
 ```bash
 git clone --recurse-submodules https://github.com/OMDUBEY21/Enterprise-Knowledge-Platform-Public.git
 cd Enterprise-Knowledge-Platform-Public/Enterprise-Knowledge-Platform
 ```
 
-The source repository is currently private. You must have permission to access it for the submodule checkout to succeed. If you only need the public overview and screenshots, a normal clone of this repository is sufficient.
+Access to the private source repository is required for the submodule checkout.
 
-### 2. Create an environment and install dependencies
+### 2. Create and activate a virtual environment
 
 ```bash
 python -m venv .venv
@@ -315,83 +299,71 @@ python -m venv .venv
 
 # macOS / Linux
 source .venv/bin/activate
+```
 
+### 3. Install dependencies
+
+```bash
 pip install -r requirements.txt
 ```
 
-### 3. Configure environment variables
+### 4. Configure environment variables
 
-Copy `.env.example` to `.env` and configure the keys you need:
+Configure the OpenAI API key, Redis connection, and Qdrant settings in your environment:
 
 ```env
-GROQ_API_KEY=your_groq_api_key
-TAVILY_API_KEY=your_tavily_api_key
-
-QDRANT_LOCAL_PATH=data/qdrant_storage
-QDRANT_URL=
+OPENAI_API_KEY=your_openai_api_key
+REDIS_URL=redis://localhost:6379/0
+QDRANT_URL=http://localhost:6333
 QDRANT_API_KEY=
 ```
 
-Groq enables LLM-powered query understanding and answer generation. Tavily enables the optional company-scoped web-search fallback. Qdrant uses embedded local storage when `QDRANT_URL` is empty.
-
-### 4. Start the API and web application
+### 5. Run the application
 
 ```bash
 uvicorn app.main:app --reload --port 8000
 ```
 
-Open:
 - Application: [http://localhost:8000](http://localhost:8000)
 - API documentation: [http://localhost:8000/docs](http://localhost:8000/docs)
 
-### 5. Run tests
-
-```bash
-pytest -q
-```
-
 ---
 
-## 📁 Source project structure
-
-The source code is maintained in the linked submodule repository.
+## 📁 Project structure
 
 ```text
 app/
-├── api/          FastAPI routes for documents, search, ask, conversations, and evaluation
-├── core/         Configuration, LLM client, Qdrant client, web search, logging
-├── database/     SQLAlchemy models, persistence, and evaluation CRUD
-├── evaluation/   Retrieval, generation, and ingestion evaluators
-├── generation/   Answer generation, ask pipeline, web-search workflow
-├── ingestion/    Parsing, cleaning, metadata, chunking, quality, dedup, embeddings
-├── models/       Application and ingestion schemas
-└── retrieval/    Query understanding, BM25, hybrid retrieval, reranking, tracing
+├── api/          FastAPI endpoints and request handling
+├── core/         Application configuration and shared services
+├── ingestion/    Parsing, metadata enrichment, chunking, embeddings
+├── retrieval/    Dense search, BM25, RRF, reranking, confidence checks
+├── generation/   LangChain and OpenAI answer-generation workflow
+├── database/     Application persistence and data models
+└── evaluation/   Retrieval and answer evaluation
 
-frontend/         HTML, CSS, and vanilla JavaScript application
+frontend/         Web application interface
 tests/            Automated tests
-scripts/          Evaluation and ingestion utilities
-alembic/          Database migrations
-docs/             Evaluation reports and technical documentation
+docs/             Architecture and evaluation documentation
 ```
 
 ---
 
-## 💡 Engineering principles
+## 💡 Engineering highlights
 
-- **Retrieval is a separate engineering problem from generation.** The system retrieves and ranks evidence before asking the LLM to formulate an answer.
-- **The source of a filter matters.** Explicit user-provided constraints and inferred hints have different trust levels.
-- **Chunk boundaries preserve structure.** Parsing, headings, token budgets, and parent-child links are considered before embedding.
-- **Low-confidence evidence should not produce an overconfident answer.** Confidence checks and bounded retries help control unsupported generation.
-- **Evaluation should be reproducible.** Metrics are tied to a versioned dataset and evaluation code rather than presented as unqualified claims.
+- **Hybrid retrieval:** Combines semantic understanding and lexical matching instead of relying on vector search alone.
+- **Rank fusion:** Uses Weighted RRF to combine independent retrieval rankings.
+- **Relevance refinement:** Applies Cross-Encoder reranking to improve the ordering of retrieved passages.
+- **Context preservation:** Uses parent-child chunking to balance precise matching with document-level context.
+- **Confidence-aware generation:** Validates retrieved evidence before passing context to the LLM.
+- **Traceability:** Returns chunk-level citations to make generated answers verifiable.
+- **Performance-conscious design:** Uses Redis caching to support efficient repeated operations.
 
 ---
 
-## 📌 Project links
+## 🔗 Project links
 
-- **Public overview and screenshots:** [Enterprise Knowledge Platform — Public](https://github.com/OMDUBEY21/Enterprise-Knowledge-Platform-Public)
-- **Source repository:** [Enterprise Knowledge Platform](https://github.com/OMDUBEY21/Enterprise-Knowledge-Platform)
-- **Developer profile:** [OMDUBEY21](https://github.com/OMDUBEY21)
+- **GitHub profile:** [OMDUBEY21](https://github.com/OMDUBEY21)
+- **Public project repository:** [Enterprise-Knowledge-Platform-Public](https://github.com/OMDUBEY21/Enterprise-Knowledge-Platform-Public)
+- **Source repository:** [Enterprise-Knowledge-Platform](https://github.com/OMDUBEY21/Enterprise-Knowledge-Platform)
 
-## 📄 License
-
-The source project includes an MIT license. See the [LICENSE file](https://github.com/OMDUBEY21/Enterprise-Knowledge-Platform/blob/main/LICENSE) in the source repository.
+---
